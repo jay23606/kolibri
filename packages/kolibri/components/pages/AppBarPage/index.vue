@@ -2,13 +2,10 @@
 
   <!-- TODO useScrollPosition to set scrollPosition...
     here or in router, but somewhere -->
-  <div class="main">
-    <div
-      v-if="windowIsSmall"
-      ref="swipeZone"
-      class="swipe-zone"
-    ></div>
-
+  <div
+    ref="root"
+    class="main"
+  >
     <ScrollingHeader :scrollPosition="0">
       <transition mode="out-in">
         <AppBar
@@ -78,6 +75,8 @@
   import AppBar from './internal/AppBar';
   import SideNav from './internal/SideNav';
 
+  const SWIPE_EDGE_WIDTH = 30;
+
   export default {
     name: 'AppBarPage',
     components: {
@@ -89,27 +88,32 @@
     setup() {
       const instance = getCurrentInstance();
       const isRtl = ref(instance?.proxy.isRtl);
-      const swipeZone = ref(null);
+      const root = ref(null);
       const navShown = ref(false);
       const main = ref(null);
       const hiddenHeading = ref(null);
+      const { windowHeight, windowIsSmall } = useKResponsiveWindow();
 
-      useSwipe(swipeZone, {
+      const { coordsStart } = useSwipe(root, {
         onSwipeEnd: (e, direction) => {
-          if (direction === 'right' && !navShown.value && !isRtl.value) {
-            navShown.value = true;
-          } else if (direction === 'left' && !navShown.value && isRtl.value) {
+          if (!windowIsSmall.value || navShown.value) {
+            return;
+          }
+          const distanceFromLeadingEdge = isRtl.value
+            ? window.innerWidth - coordsStart.x
+            : coordsStart.x;
+          const opensNavDirection = isRtl.value ? 'left' : 'right';
+          if (direction === opensNavDirection && distanceFromLeadingEdge <= SWIPE_EDGE_WIDTH) {
             navShown.value = true;
           }
         },
       });
-      const { windowHeight, windowIsSmall } = useKResponsiveWindow();
       const { isAppContext } = useUser();
       return {
         windowHeight,
         windowIsSmall,
         isAppContext,
-        swipeZone,
+        root,
         navShown,
         main,
         hiddenHeading,
@@ -270,17 +274,6 @@
     z-index: 12;
     height: 48px;
     background-color: white;
-  }
-
-  .swipe-zone {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 5;
-    width: 30px;
-    background: red;
-    opacity: 0;
   }
 
 </style>

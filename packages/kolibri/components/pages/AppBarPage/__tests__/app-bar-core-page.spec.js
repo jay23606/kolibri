@@ -1,5 +1,6 @@
 import { createLocalVue, mount } from '@vue/test-utils';
 import useKResponsiveWindow from 'kolibri-design-system/lib/composables/useKResponsiveWindow';
+import { ref } from 'vue';
 import AppBarPage from '../index';
 
 jest.mock('kolibri-design-system/lib/composables/useKResponsiveWindow');
@@ -8,6 +9,13 @@ jest.mock('vue-router/composables', () => ({
 }));
 
 const localVue = createLocalVue();
+
+function dispatchTouch(element, type, clientX) {
+  const event = new Event(type, { bubbles: true });
+  const touches = type === 'touchend' ? [] : [{ clientX, clientY: 200 }];
+  Object.defineProperty(event, 'touches', { value: touches });
+  element.dispatchEvent(event);
+}
 
 function createWrapper({ propsData = {}, slots = {} } = {}) {
   return mount(AppBarPage, {
@@ -61,6 +69,22 @@ describe('AppBarPage', () => {
       await wrapper.setData({ navShown: true });
       await wrapper.vm.$refs.sideNav.$emit('toggleSideNav');
       expect(wrapper.findComponent({ name: 'SideNav' }).vm.navShown).toBe(false);
+    });
+  });
+
+  describe('Edge swipe on small windows', () => {
+    it('should open the side nav on a swipe that starts at the leading edge of page content', async () => {
+      useKResponsiveWindow.mockImplementation(() => ({
+        windowIsSmall: ref(true),
+      }));
+      const wrapper = createWrapper();
+      await wrapper.vm.$nextTick();
+      const content = wrapper.find('#main').element;
+      dispatchTouch(content, 'touchstart', 10);
+      dispatchTouch(content, 'touchmove', 150);
+      dispatchTouch(content, 'touchend', 150);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.navShown).toBe(true);
     });
   });
 });
